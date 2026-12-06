@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090711">
+  <title>LibDim — Minecraft Noise Studio</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="ambient-floats" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="LibDim home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>LibDim<span class="brand-dot">.</span></span>
+      </a>
+      <div class="topbar-meta">
+        <span class="status-pip"></span>
+        <span>NOISE STUDIO</span>
+        <span class="version-tag">BEDROCK + JAVA</span>
+      </div>
+      <a class="github-link" href="https://learn.microsoft.com/minecraft/creator/scriptapi/" target="_blank" rel="noreferrer">SCRIPT API <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div class="eyebrow"><span>WORLDGEN TOOLKIT</span><span class="eyebrow-line"></span><span>01 / TERRAIN</span></div>
+        <h1>Shape a world<br>from <span>noise.</span></h1>
+        <p class="intro-copy">Tune your terrain, preview the heightmap, and export a ready-to-adapt generator for your Minecraft project.</p>
+      </section>
+
+      <section class="studio-layout" aria-label="Terrain generator studio">
+        <aside class="control-panel">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">01 — CONFIGURE</span>
+              <h2>Noise settings</h2>
+            </div>
+            <button class="icon-button" id="reset-button" type="button" title="Reset settings" aria-label="Reset settings">↺</button>
+          </div>
+
+          <div class="seed-field world-name-field">
+            <label for="world-name">WORLD NAME</label>
+            <div class="seed-input-wrap">
+              <input id="world-name" name="world-name" type="text" maxlength="40" value="LibDim World" autocomplete="off">
+            </div>
+            <small class="world-name-hint">Names the DayZ add-on and its custom dimension.</small>
+          </div>
+
+          <div class="seed-field">
+            <label for="seed">WORLD SEED</label>
+            <div class="seed-input-wrap">
+              <input id="seed" name="seed" type="number" min="-2147483648" max="2147483647" step="1" value="24816">
+              <button id="random-seed" type="button" aria-label="Generate random seed" title="Random seed">⤨</button>
+            </div>
+          </div>
+
+          <div class="generator-tabs" role="tablist" aria-label="Generator settings">
+            <button type="button" class="generator-tab is-active" id="terrain-tab" role="tab" aria-selected="true" aria-controls="terrain-generator-panel">TERRAIN NOISE</button>
+            <button type="button" class="generator-tab" id="cave-tab" role="tab" aria-selected="false" aria-controls="cave-generator-panel">CAVE NOISE</button>
+          </div>
+          <section class="generator-panel" id="terrain-generator-panel" role="tabpanel" aria-labelledby="terrain-tab">
+          <details class="noise-dropdown" open>
+            <summary class="noise-dropdown-summary">
+              <span><span class="section-kicker">NOISE GENERATOR</span><strong id="noise-generator-name">Value FBM · Default</strong></span>
+              <span class="dropdown-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="noise-generator-grid" role="group" aria-label="Choose a noise generator">
+              <button class="noise-choice is-selected" type="button" data-noise-type="value" aria-pressed="true">
+                <span class="noise-choice-icon" aria-hidden="true">∿</span>
+                <span><strong>Value FBM</strong><small>Soft, rolling terrain</small></span>
+              </button>
+              <button class="noise-choice" type="button" data-noise-type="simplex" aria-pressed="false">
+                <span class="noise-choice-icon" aria-hidden="true">⌁</span>
+                <span><strong>Simplex FBM</strong><small>Natural, low-grid contours</small></span>
+              </button>
+              <button class="noise-choice" type="button" data-noise-type="perlin" aria-pressed="false">
+                <span class="noise-choice-icon" aria-hidden="true">〰</span>
+                <span><strong>Perlin FBM</strong><small>Classic gradient noise</small></span>
+              </button>
+              <button class="noise-choice" type="button" data-noise-type="cellular" aria-pressed="false">
+                <span class="noise-choice-icon" aria-hidden="true">▦</span>
+                <span><strong>Cellular FBM</strong><small>Patchy, biome-like regions</small></span>
+              </button>
+            </div>
+            <div class="noise-parameters-heading">
+              <span class="section-kicker">GENERATOR PARAMETERS</span>
+              <span>Shared across noise types</span>
+            </div>
+            <div class="slider-list">
+              <div class="slider-control">
+                <div class="slider-label"><label for="scale">Noise scale</label><output id="scale-value" for="scale">0.012</output></div>
+                <input id="scale" type="range" min="0.003" max="0.04" step="0.001" value="0.012">
+                <div class="range-hints"><span>CONTINENTAL</span><span>FRACTAL</span></div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="min-height">Minimum height</label><output id="min-height-value" for="min-height">26 Y</output></div>
+                <input id="min-height" type="range" min="-63" max="318" step="1" value="26">
+                <div class="range-hints"><span>LOWEST TERRAIN</span><span>HIGHER FLOOR</span></div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="max-height">Maximum height</label><output id="max-height-value" for="max-height">130 Y</output></div>
+                <input id="max-height" type="range" min="-62" max="319" step="1" value="130">
+                <div class="range-hints"><span>LOWER CEILING</span><span>BUILD LIMIT</span></div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="water-level">Water level</label><output id="water-level-value" for="water-level">62 Y</output></div>
+                <input id="water-level" type="range" min="-63" max="319" step="1" value="62">
+                <div class="range-hints"><span>LOWER WATER</span><span>HIGHER WATER</span></div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="amplitude">Relief</label><output id="amplitude-value" for="amplitude">52 blocks</output></div>
+                <input id="amplitude" type="range" min="0" max="96" step="1" value="52">
+                <div class="range-hints"><span>SUBTLE</span><span>EXTREME</span></div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="octaves">Detail layers</label><output id="octaves-value" for="octaves">5</output></div>
+                <input id="octaves" type="range" min="1" max="8" step="1" value="5">
+                <div class="range-hints"><span>SMOOTH</span><span>COMPLEX</span></div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="persistence">Persistence</label><output id="persistence-value" for="persistence">0.48</output></div>
+                <input id="persistence" type="range" min="0.2" max="0.8" step="0.01" value="0.48">
+                <div class="range-hints"><span>SOFT</span><span>RUGGED</span></div>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="lacunarity">Lacunarity</label><output id="lacunarity-value" for="lacunarity">2.00</output></div>
+                <input id="lacunarity" type="range" min="1.25" max="3.5" step="0.05" value="2">
+                <div class="range-hints"><span>WIDE OCTAVES</span><span>FINE DETAIL</span></div>
+              </div>
+              <label class="noise-mode-field" for="fractal-type">FRACTAL MODE
+                <select id="fractal-type" class="block-config-select">
+                  <option value="fbm">FBM · layered terrain</option>
+                  <option value="ridged">Ridged · sharp crests</option>
+                  <option value="pingpong">Ping-pong · folded detail</option>
+                </select>
+              </label>
+              <div class="terrain-shaping-settings">
+                <span class="section-kicker">MOUNTAINS & COAST SHAPING</span>
+                <label class="toggle-row compact-feature-toggle" for="mountains-enabled">
+                  <span><strong>Mountain peaks</strong><small>Layer a broad peak field over the terrain</small></span>
+                  <input id="mountains-enabled" type="checkbox">
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+                <div class="slider-list terrain-shaping-sliders">
+                  <div class="slider-control">
+                    <div class="slider-label"><label for="mountain-base-y">Mountain base Y</label><output id="mountain-base-y-value" for="mountain-base-y">80 Y</output></div>
+                    <input id="mountain-base-y" type="range" min="-62" max="200" step="1" value="80">
+                  </div>
+                  <div class="slider-control">
+                    <div class="slider-label"><label for="mountain-max-height">Mountain rise</label><output id="mountain-max-height-value" for="mountain-max-height">72 blocks</output></div>
+                    <input id="mountain-max-height" type="range" min="0" max="160" step="1" value="72">
+                  </div>
+                  <div class="slider-control">
+                    <div class="slider-label"><label for="mountain-smoothing">Mountain smoothing</label><output id="mountain-smoothing-value" for="mountain-smoothing">0.50</output></div>
+                    <input id="mountain-smoothing" type="range" min="0" max="1" step="0.01" value="0.5">
+                    <div class="range-hints"><span>SHARP DETAIL</span><span>SMOOTH / BROAD</span></div>
+                  </div>
+                </div>
+                <label class="toggle-row compact-feature-toggle" for="random-cliffs-enabled">
+                  <span><strong>Random map cliffs</strong><small>Scatter steep, seeded cliff bands</small></span>
+                  <input id="random-cliffs-enabled" type="checkbox">
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+                <label class="toggle-row compact-feature-toggle" for="shore-ridges-enabled">
+                  <span><strong>Water-edge ridges</strong><small>Raise a ridge along the shoreline</small></span>
+                  <input id="shore-ridges-enabled" type="checkbox">
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="slider-control">
+                <div class="slider-label"><label for="area-size">Generation area</label><output id="area-size-value" for="area-size">32 × 32</output></div>
+                <input id="area-size" type="range" min="16" max="64" step="16" value="32">
+                <div class="range-hints"><span>16 BLOCKS</span><span>64 BLOCKS</span></div>
+              </div>
+            </div>
+          </details>
+          </section>
+          <section class="generator-panel" id="cave-generator-panel" role="tabpanel" aria-labelledby="cave-tab" hidden>
+            <div class="cave-generator-card">
+              <div class="cave-generator-heading">
+                <div><span class="section-kicker">3D CARVER</span><h3>Underground noise field</h3></div>
+                <label class="cave-enable-toggle" for="caves-enabled"><input id="caves-enabled" type="checkbox" checked><span class="toggle-track" aria-hidden="true"></span><span id="caves-state-label">ON</span></label>
+              </div>
+              <p class="cave-generator-copy">Carves connected volumes below the protected surface layer. Purple marks the cave-noise slice at half the selected maximum depth.</p>
+              <div class="cave-shaping-settings">
+                <span class="section-kicker">SPECIAL CAVE REGIONS</span>
+                <label class="toggle-row compact-feature-toggle" for="cave-mountains-enabled">
+                  <span><strong>Mountain carvers</strong><small>Concentrate caves beneath mountain terrain</small></span>
+                  <input id="cave-mountains-enabled" type="checkbox">
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+                <label class="toggle-row compact-feature-toggle" for="cave-cliffs-enabled">
+                  <span><strong>Cliff carvers</strong><small>Allow caves in generated cliff bands</small></span>
+                  <input id="cave-cliffs-enabled" type="checkbox">
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+                <label class="toggle-row compact-feature-toggle" for="cave-shore-ridges-enabled">
+                  <span><strong>Shore-ridge carvers</strong><small>Allow caves beneath water-edge ridges</small></span>
+                  <input id="cave-shore-ridges-enabled" type="checkbox">
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <label class="noise-mode-field" for="cave-noise-type">CAVE NOISE TYPE
+                <select id="cave-noise-type" class="block-config-select">
+                  <option value="value">Value · smooth volumes</option>
+                  <option value="perlin">Perlin · winding passages</option>
+                  <option value="simplex">Simplex · organic tunnels</option>
+                  <option value="cellular">Cellular · cavern pockets</option>
+                </select>
+              </label>
+              <div class="slider-list cave-slider-list">
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-frequency">Frequency</label><output id="cave-frequency-value" for="cave-frequency">0.035</output></div>
+                  <input id="cave-frequency" type="range" min="0.008" max="0.08" step="0.001" value="0.035">
+                  <div class="range-hints"><span>WIDE CAVERNS</span><span>TIGHT TUNNELS</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-octaves">Detail layers</label><output id="cave-octaves-value" for="cave-octaves">3</output></div>
+                  <input id="cave-octaves" type="range" min="1" max="6" step="1" value="3">
+                  <div class="range-hints"><span>SIMPLE</span><span>COMPLEX</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-persistence">Persistence</label><output id="cave-persistence-value" for="cave-persistence">0.50</output></div>
+                  <input id="cave-persistence" type="range" min="0.2" max="0.8" step="0.01" value="0.5">
+                  <div class="range-hints"><span>SOFT</span><span>RUGGED</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-lacunarity">Lacunarity</label><output id="cave-lacunarity-value" for="cave-lacunarity">2.00</output></div>
+                  <input id="cave-lacunarity" type="range" min="1.25" max="3.5" step="0.05" value="2">
+                  <div class="range-hints"><span>WIDE OCTAVES</span><span>FINE DETAIL</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-threshold">Carve threshold</label><output id="cave-threshold-value" for="cave-threshold">0.10</output></div>
+                  <input id="cave-threshold" type="range" min="0.03" max="0.3" step="0.01" value="0.1">
+                  <div class="range-hints"><span>NARROW</span><span>WIDE PASSAGES</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-vertical-scale">Vertical scale</label><output id="cave-vertical-scale-value" for="cave-vertical-scale">0.70</output></div>
+                  <input id="cave-vertical-scale" type="range" min="0.25" max="2" step="0.05" value="0.7">
+                  <div class="range-hints"><span>TALLER</span><span>FLATTER</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-max-depth">Maximum depth</label><output id="cave-max-depth-value" for="cave-max-depth">48 blocks</output></div>
+                  <input id="cave-max-depth" type="range" min="12" max="96" step="4" value="48">
+                  <div class="range-hints"><span>SHALLOW</span><span>DEEP</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-start-offset">Carver base offset</label><output id="cave-start-offset-value" for="cave-start-offset">0 blocks</output></div>
+                  <input id="cave-start-offset" type="range" min="-32" max="96" step="1" value="0">
+                  <div class="range-hints"><span>ABOVE SURFACE</span><span>BELOW SURFACE</span></div>
+                </div>
+                <div class="slider-control">
+                  <div class="slider-label"><label for="cave-smoothing">Carver smoothing</label><output id="cave-smoothing-value" for="cave-smoothing">0.50</output></div>
+                  <input id="cave-smoothing" type="range" min="0" max="1" step="0.01" value="0.5">
+                  <div class="range-hints"><span>SHARP DETAIL</span><span>SMOOTH / BROAD</span></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <details class="block-dropdown" open>
+            <summary class="block-dropdown-summary">
+              <span><span class="section-kicker">BLOCK PALETTE</span><strong>Tagged blocks</strong></span>
+              <span class="block-count" id="block-count">0 BLOCKS</span>
+            </summary>
+            <div class="block-picker">
+              <div class="block-picker-toolbar">
+                <span class="block-picker-help">Layer 0 is lowest. Select one or more block behaviors.</span>
+                <label class="pack-picker" for="resource-pack-input">LOAD PACK</label>
+                <input id="resource-pack-input" class="visually-hidden" type="file" webkitdirectory directory multiple accept=".json,.png,.tga,.jpg,.jpeg">
+              </div>
+              <div class="block-grid" id="block-grid" aria-label="Terrain block palette"></div>
+              <label class="block-id-label" for="block-id-input">BLOCK ID FOR SELECTED ENTRY</label>
+              <div class="block-id-input-wrap">
+                <input class="block-id-input" id="block-id-input" type="text" spellcheck="false" autocomplete="off" placeholder="minecraft:stone" aria-describedby="block-id-hint">
+                <input class="block-layer-input" id="block-layer-input" type="number" min="0" max="64" step="1" value="0" aria-label="Custom layer number" title="Zero-based terrain band; each band is 8 blocks">
+              </div>
+              <div class="block-config-fields">
+                <div>
+                  <span class="block-id-label">BLOCK TAGS</span>
+                  <div class="multi-select-picker">
+                    <div class="multi-select-chips" id="block-tag-chips"></div>
+                    <select class="block-config-select" id="block-tag-select" aria-label="Add a block tag">
+                      <option value="">Add a tag...</option>
+                      <option value="terrain">Terrain layer</option>
+                      <option value="decoration">Decoration</option>
+                      <option value="stored_biome">Stored biome surface</option>
+                      <option value="coast">Coast modifier</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="block-biome-wrap" hidden>
+                  <label class="block-id-label" for="block-biome-input">CUSTOM BIOME</label>
+                  <select class="block-config-select" id="block-biome-input"></select>
+                </div>
+              </div>
+              <fieldset class="coast-options" id="coast-options" hidden>
+                <legend>COAST MODIFIER TYPES</legend>
+                <label><input id="coast-water-toggle" type="checkbox"><span>Use as water block</span></label>
+                <label><input id="coast-edge-toggle" type="checkbox" checked><span>Replace blocks near island edge</span></label>
+                <label><input id="coast-underwater-toggle" type="checkbox" checked><span>Replace surface below water level</span></label>
+              </fieldset>
+              <div class="block-id-hint" id="block-id-hint" role="status">Add a block ID or leave this bubble empty.</div>
+            </div>
+          </details>
+
+          <details class="biome-dropdown" open>
+            <summary class="biome-dropdown-summary">
+              <span><span class="section-kicker">BIOMES</span><strong>Noise regions</strong></span>
+              <span class="biome-count" id="biome-count">0 BIOMES</span>
+            </summary>
+            <div class="biome-editor">
+              <div class="biome-list" id="biome-list" aria-label="Custom biome regions"></div>
+              <div class="biome-fields">
+                <label for="biome-name-input">BIOME NAME</label>
+                <input id="biome-name-input" type="text" maxlength="32" autocomplete="off" placeholder="e.g. Desert">
+                <div class="biome-field-row">
+                  <div>
+                    <label for="biome-y-input">STARTS AT Y</label>
+                    <input id="biome-y-input" type="number" min="-63" max="319" step="1" value="62">
+                  </div>
+                  <div>
+                    <label for="biome-priority-input">PRIORITY</label>
+                    <input id="biome-priority-input" type="number" min="-1000" max="1000" step="1" value="0">
+                  </div>
+                  <div>
+                    <label for="biome-color-input">MAP COLOR</label>
+                    <input id="biome-color-input" type="color" value="#d6b66f" aria-label="Biome map color">
+                  </div>
+                </div>
+                <div class="biome-weight-control">
+                  <div class="slider-label"><label for="biome-region-size-input">REGION SIZE / WEIGHT</label><output id="biome-region-size-value" for="biome-region-size-input">100%</output></div>
+                  <input id="biome-region-size-input" type="range" min="0.25" max="4" step="0.05" value="1">
+                  <div class="range-hints"><span>SMALLER SHARE</span><span>LARGER SHARE</span></div>
+                </div>
+                <div class="biome-actions">
+                  <button class="biome-save-button" id="biome-save-button" type="button">ADD BIOME</button>
+                  <button class="biome-cancel-button" id="biome-cancel-button" type="button" hidden>CANCEL</button>
+                </div>
+                <p class="biome-help" id="biome-help" role="status">Independent X/Z noise forms each region. Optional custom settings override the shared biome noise.</p>
+              </div>
+            </div>
+          </details>
+
+          <details class="decoration-dropdown">
+            <summary class="decoration-dropdown-summary">
+              <span><span class="section-kicker">WORLD CONTENT</span><strong>Decorations & structures</strong></span>
+              <span class="decoration-count" id="decoration-count">ALL ENABLED</span>
+            </summary>
+            <div class="decoration-editor" id="decoration-editor">
+              <section class="decoration-group" aria-labelledby="decoration-features-title">
+                <h3 id="decoration-features-title">FEATURES</h3>
+                <div class="multi-select-picker">
+                  <div class="multi-select-chips" id="feature-chips"></div>
+                  <select class="block-config-select" id="feature-select" data-decoration-select="features" aria-label="Add a feature">
+                    <option value="">Add a feature...</option>
+                  </select>
+                </div>
+                <div class="custom-feature-config" id="custom-river-config" hidden>
+                  <h4>Custom river network</h4>
+                  <p class="config-status">Uses inverted, smooth 3D cave-volume noise for water channels, then enables roads, streets, and bridge crossings across them.</p>
+                  <div class="custom-field-grid">
+                    <label>CHANNEL WIDTH<input id="river-width" class="block-config-number" type="number" min="4" max="48" step="1" value="14"></label>
+                    <label>CHANNEL DEPTH<input id="river-depth" class="block-config-number" type="number" min="2" max="40" step="1" value="10"></label>
+                    <label>CHANNEL SMOOTHING<input id="river-smoothing" class="block-config-number" type="number" min="0" max="1" step="0.05" value="0.6"></label>
+                  </div>
+                </div>
+                <div class="custom-feature-config" id="custom-tree-config" hidden>
+                  <h4>Custom tree</h4>
+                  <label>FEATURE NAME<input id="custom-tree-name" class="block-config-text" type="text" maxlength="40" placeholder="e.g. Redwood"></label>
+                  <div class="custom-field-grid">
+                    <label>MIN HEIGHT<input id="custom-tree-min-height" class="block-config-number" type="number" min="3" max="64" value="6"></label>
+                    <label>MAX HEIGHT<input id="custom-tree-max-height" class="block-config-number" type="number" min="3" max="64" value="12"></label>
+                    <label>LOG THICKNESS<input id="custom-tree-log-thickness" class="block-config-number" type="number" min="1" max="3" value="1" title="Branch thickness"></label>
+                    <label>TRUNK THICKNESS<input id="custom-tree-trunk-thickness" class="block-config-number" type="number" min="1" max="3" value="1"></label>
+                    <label>CANOPY SHAPE
+                      <select id="custom-tree-canopy-shape" class="block-config-select">
+                        <option value="round">Round</option><option value="cone">Cone</option><option value="umbrella">Umbrella</option>
+                      </select>
+                    </label>
+                    <label>CANOPY SIZE<input id="custom-tree-canopy-size" class="block-config-number" type="number" min="1" max="8" value="3"></label>
+                  </div>
+                  <label>CANOPY BLOCK<select id="custom-tree-canopy-block" class="block-config-select"></select></label>
+                  <label>LOG BLOCK<select id="custom-tree-log-block" class="block-config-select"></select></label>
+                  <label>TRUNK BASE BLOCK<select id="custom-tree-trunk-block" class="block-config-select"></select></label>
+                  <button class="config-add-button" id="add-custom-tree" type="button">ADD TREE</button>
+                  <div class="config-entry-list" id="custom-tree-list"></div>
+                  <p class="config-status" id="custom-tree-status" role="status"></p>
+                </div>
+                <div class="custom-feature-config" id="custom-flora-config" hidden>
+                  <h4>Custom flora</h4>
+                  <label>FEATURE NAME<input id="custom-flora-name" class="block-config-text" type="text" maxlength="40" placeholder="e.g. Azure flower"></label>
+                  <div class="custom-field-grid">
+                    <label>RANDOM SPREAD<input id="custom-flora-spread" class="block-config-number" type="number" min="1" max="128" value="12" title="Average blocks between candidates"></label>
+                    <label>PLACEMENT MODE
+                      <select id="custom-flora-mode" class="block-config-select">
+                        <option value="spread">Spread · evenly scattered</option>
+                        <option value="grouped">Grouped · noise clusters</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label>DECORATION BLOCK<select id="custom-flora-block" class="block-config-select"></select></label>
+                  <button class="config-add-button" id="add-custom-flora" type="button">ADD FLORA</button>
+                  <div class="config-entry-list" id="custom-flora-list"></div>
+                  <p class="config-status" id="custom-flora-status" role="status"></p>
+                </div>
+              </section>
+              <section class="decoration-group" aria-labelledby="decoration-structures-title">
+                <h3 id="decoration-structures-title">STRUCTURES</h3>
+                <div class="custom-feature-config">
+                  <h4>Custom .mcstructure</h4>
+                  <label>STRUCTURE ID<input id="structure-select" class="block-config-select block-config-text" type="text" spellcheck="false" placeholder="mystructure:ruins"></label>
+                  <div class="custom-field-grid">
+                    <label>GENERATE IN
+                      <select id="structure-biome-select" class="block-config-select">
+                        <option value="*">Global · any biome</option>
+                      </select>
+                    </label>
+                    <label>SPACING (BLOCKS)<input id="structure-spacing" class="block-config-number" type="number" min="32" max="1024" step="16" value="128"></label>
+                  </div>
+                  <button class="config-add-button" id="add-custom-structure" type="button">ADD STRUCTURE</button>
+                  <div class="config-entry-list" id="custom-structure-list"></div>
+                  <p class="config-status" id="custom-structure-status" role="status"></p>
+                </div>
+              </section>
+            </div>
+          </details>
+
+          <div class="toggle-section">
+            <span class="section-kicker">TERRAIN MODIFIERS</span>
+            <label class="toggle-row" for="island">
+              <span><strong>Island falloff</strong><small>Fade terrain to sea level at the edge</small></span>
+              <input id="island" type="checkbox" checked>
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row" for="ridged">
+              <span><strong>Ridged peaks</strong><small>Shape sharper mountain crests</small></span>
+              <input id="ridged" type="checkbox">
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row" for="warp">
+              <span><strong>Domain warp</strong><small>Break up regular noise patterns</small></span>
+              <input id="warp" type="checkbox" checked>
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+            <label class="toggle-row" for="water">
+              <span><strong>Fill below sea level</strong><small>Use water for low terrain</small></span>
+              <input id="water" type="checkbox" checked>
+              <span class="toggle-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <p class="panel-note"><span aria-hidden="true">ⓘ</span> Custom biome names and colors classify surface regions and tint the heightmap; Bedrock Script API does not register native biome IDs.</p>
+        </aside>
+
+        <div class="workspace">
+          <section class="preview-card" aria-labelledby="preview-title">
+            <div class="preview-header">
+              <div>
+                <span class="section-kicker">02 — LIVE PREVIEW</span>
+                <h2 id="preview-title">Heightmap</h2>
+              </div>
+              <div class="preview-tools">
+                <div class="map-zoom-controls" aria-label="Heightmap zoom controls">
+                  <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+                  <span id="zoom-level" aria-live="polite">100%</span>
+                  <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+                  <button id="zoom-reset" type="button" title="Fit full map">FIT</button>
+                </div>
+                <span class="live-badge"><span></span> LIVE</span>
+              </div>
+            </div>
+            <div class="terrain-frame">
+              <canvas id="terrain-preview" width="640" height="420" aria-label="Generated terrain heightmap preview. Scroll to zoom; drag to pan."></canvas>
+              <div class="map-coordinates top-left">X <span id="coord-x">000</span></div>
+              <div class="map-coordinates bottom-right">Z <span id="coord-z">000</span></div>
+              <div class="map-center" aria-hidden="true">+</div>
+            </div>
+            <div class="map-legend">
+              <div class="legend-gradient" id="heightmap-legend"></div>
+              <div class="legend-labels"><span id="legend-label-1">OCEAN</span><span id="legend-label-2">LOWLAND</span><span id="legend-label-3">PLATEAU</span><span id="legend-label-4">PEAK</span></div>
+              <div class="biome-map-legend" id="biome-map-legend" aria-label="Custom biome colors"></div>
+              <div class="river-map-legend" id="river-map-legend" hidden><i aria-hidden="true"></i><span>GENERATED RIVER CHANNELS</span></div>
+              <div class="cave-map-legend" id="cave-map-legend" hidden><i aria-hidden="true"></i><span>CAVE-NOISE SLICE</span></div>
+            </div>
+            <div class="preview-stats">
+              <div><span>MIN ELEVATION</span><strong id="heightmap-min">—</strong></div>
+              <div><span>MAX ELEVATION</span><strong id="heightmap-max">—</strong></div>
+              <div><span>AREA</span><strong id="area-stat">32 × 32</strong></div>
+              <div><span>SEED</span><strong id="seed-stat">24816</strong></div>
+            </div>
+          </section>
+
+          <section class="export-card" aria-labelledby="export-title">
+            <div class="export-header">
+              <div>
+                <span class="section-kicker">03 — EXPORT</span>
+                <h2 id="export-title">Your generator</h2>
+              </div>
+              <div class="export-actions">
+                <button class="secondary-button" id="import-button" type="button" aria-label="Import a LibDim .mcpack or scripts/main.js">IMPORT</button>
+                <input id="import-pack-input" type="file" accept=".mcpack,.js" hidden>
+                <button class="secondary-button" id="copy-button" type="button">COPY</button>
+                <button class="primary-button" id="download-button" type="button"><span aria-hidden="true">↓</span> <span id="download-label">DOWNLOAD .MCPACK</span></button>
+              </div>
+            </div>
+            <div class="export-tabs" role="tablist" aria-label="Export format">
+              <button class="export-tab active" id="tab-bedrock" role="tab" aria-selected="true" aria-controls="code-output" type="button" data-format="bedrock"><span class="tab-dot js-dot"></span>BEDROCK JS</button>
+              <span class="file-label" id="file-label">scripts/main.js</span>
+            </div>
+            <pre class="code-window"><code id="code-output" role="tabpanel" aria-labelledby="tab-bedrock"></code></pre>
+            <div class="export-footnote"><span class="status-pip"></span><span id="export-note">Download .mcpack · LibDim:LibDim_world</span><span class="line-count" id="line-count">— LINES</span></div>
+          </section>
+          <p class="compat-note">The Bedrock .mcpack bundles the supplied DayZ terrain generator into one script and imports only <code>@minecraft/server</code>. Activate it in a world; it registers a custom dimension and routes players there on initial spawn. The DayZ template has no structure assets, so its referenced buildings and crash-site structures are skipped. The Java tab remains a standalone noise utility for your Java worldgen project.</p>
+        </div>
+      </section>
+    </main>
+    <details class="debug-panel" id="debug-panel">
+      <summary>
+        <span><span class="section-kicker">DEBUG</span><strong>All configs</strong></span>
+        <span class="debug-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="debug-content">
+        <p>Live LibDim settings, resolved Bedrock DayZ configuration, and pack runtime metadata.</p>
+        <pre id="debug-config-output">Loading configurations...</pre>
+      </div>
+    </details>
+    <footer><span>LibDim NOISE STUDIO</span><span>BUILT FOR WORLD BUILDERS <span class="footer-star">✳</span></span></footer>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

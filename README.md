@@ -1,0 +1,31 @@
+# Strata Noise Studio
+
+A dependency-free terrain configurator for Minecraft modders. This build directory includes the app and its Bedrock world-generation template files.
+
+```powershell
+python -m http.server 8000
+```
+
+Run that command from the `build` directory, then visit `http://localhost:8000/`.
+
+When Bedrock JS is selected, Download bundles the supplied `bedrock worldgen tmplate/scripts` modules into one ready-to-import `.mcpack` behavior pack. It uses the world name in pack metadata and as a custom dimension identifier such as `strata:my_world`, and applies the seed, island mode, minimum/maximum terrain heights, water level, relief, selected noise algorithm, noise scale/detail/persistence, biome regions, and tagged block entries. On initial spawn, the pack routes players to the custom dimension and generates chunks around them.
+
+Use **Import** in the export header to load a Strata `.mcpack` or its `scripts/main.js` file. Imports restore the editor settings without executing the uploaded script; importing packs made by older Strata versions recovers the settings embedded in their runtime configuration.
+
+The Bedrock Heightmap previews the full 3072 × 3072 DayZ map using the template's same `Terrain.column()` sampler and mapped settings. Java and config selections continue to show the noise-area preview.
+
+The Biomes dropdown accepts a name, map color, start Y, priority, and region-size weight. A weight of 100% preserves the existing distribution when multiple biomes are configured; larger weights give that biome a proportionally larger noise region. A single eligible biome covers the full map. Each biome can opt into its own noise algorithm, scale, detail layers, and persistence. A region applies when the terrain surface reaches its configured Y. When candidate regions overlap, the higher priority wins; ties preserve the original biome-list order. Bedrock uses recognized names such as `Desert` or `Snow` to choose the corresponding surface classification; other names use temperate surfaces. The color is a heightmap overlay, not a native Minecraft biome tint or Script API biome registration.
+
+Zoom with the mouse wheel or the +/- controls, drag the heightmap to pan, and use FIT to restore the full view.
+
+The collapsed “Debug — All configs” panel at the bottom shows the current Strata inputs and the resolved DayZ `WorldConfig`, including its pack runtime metadata.
+
+The bundled runtime has a single import, `@minecraft/server`, with no local modules or other external packages. The provided template folder contains no `.mcstructure` assets even though its catalog references `mystructure:` building and crash-site structures; those placements are skipped at runtime until the corresponding structures are added to the pack. The Java export remains a standalone Java 17+ `NoiseField` utility for integrating noise settings into a Java worldgen project.
+
+Choose Value FBM (the default), Simplex FBM, Perlin FBM, or Cellular in the Terrain Noise tab. Scale, detail layers, persistence, lacunarity, and FBM/ridged/ping-pong fractal mode feed both the heightmap sampler and bundled Bedrock terrain noise.
+
+The Terrain Noise tab can add smoothed mountain peaks above a configurable base Y, seeded random cliffs, and shoreline ridges. The Cave Noise tab selects Value, Perlin, Simplex, or Cellular 3D noise and controls frequency, octaves, persistence, lacunarity, carve threshold, vertical scale, maximum depth, surface-relative carver base offset, and smoothing. Negative carver offsets extend the noise volume above the local surface. Optional mountain, cliff, and shore-ridge cave regions restrict carving to those landforms. Enabled caves are carved after terrain and water are written but before surface decorations, preserving bedrock and protected roads/settlement surfaces (the user-selected carver offset controls how much of the surface shell is exposed). Water-filled caves below the configured water level remain water-filled. Purple heightmap markers show the cave-noise slice at half the selected maximum depth plus the carver offset; a top-down map cannot display cave interiors directly.
+
+The block palette keeps one empty add bubble available and supports multiple tags per block: terrain, decoration, stored-biome surface, and coast modifier. Terrain entries have editable, unique zero-based layer numbers; each is an 8-block vertical band, gaps use stone, and the highest configured band continues toward the surface. A coast-tagged block can independently replace ocean water, underwater column surfaces, and island shoreline surfaces. Decoration-tagged blocks are available to custom tree and custom flora features. Custom trees expose height range, branch/log thickness, canopy shape and size, trunk thickness, and separate canopy, log, and trunk-base blocks; the trunk-base block is written on the lowest trunk layer. Custom flora uses deterministic random spread or grouped noise placement. Stored-biome entries set the top surface block for one saved biome. The default DayZ surface palette is retained when no terrain layers are selected, and roads/fields keep their template surface materials. To preview official block textures, choose an unpacked Bedrock resource-pack folder containing `blocks.json`, `textures/terrain_texture.json`, and the referenced image files. Some Xbox-installed vanilla packs store image files in `.brarchive` containers; this browser app cannot preview textures directly from those archives.
+
+The Decorations & Structures dropdown controls road networks, custom rivers, flora, ponds, farms, custom tree/flora generation, structure-catalog placement, settlement props/lots, villages, cities, airports, and military sites. The custom river feature shapes smooth water-filled channels with an inverted 3D cave-volume noise mask and enables the existing road/street/bridge network to cross them; width, depth, and smoothing are configurable. Existing template categories remain enabled by default. Custom `.mcstructure` IDs can be configured for global or selected-biome placement with deterministic spacing. Structure files must be present in an active behavior pack under the matching `structures/` namespace; the generator configures placement but does not create missing structure assets.
