@@ -171,6 +171,10 @@ export class Terrain {
 	riverAt(x, z, bankY, land) {
 		const c = this.cfg;
 		if (c.decorations?.features?.rivers !== true || land < 0.92) return null;
+		if (c.riverBiome && c.riverBiome !== "*") {
+			const biome = this.customBiomeAt(x, z, bankY);
+			if (!biome || biome.name !== c.riverBiome) return null;
+		}
 		const scale = (c.noiseScale ?? 0.012) / 0.012;
 		const field = this.detail.noise((x * 0.0031 + 1400) * scale, (z * 0.0031 - 2300) * scale);
 		const width = Math.max(4, Math.min(48, c.riverWidth ?? 14));

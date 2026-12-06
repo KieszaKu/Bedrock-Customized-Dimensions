@@ -2,7 +2,7 @@ import { Dimension } from "@minecraft/server";
 import { Blocks } from "./Blocks.js";
 import { ChunkWriter } from "./ChunkWriter.js";
 import { FloraConfig } from "./FloraConfig.js";
-import { caveCarvesAt, hash2 } from "./Noise.js";
+import { biomeNoise, caveCarvesAt, hash2 } from "./Noise.js";
 import { Terrain } from "./Terrain.js";
 
 export class ChunkBuilder {
@@ -74,6 +74,39 @@ export class ChunkBuilder {
 				: entry)
 			.filter(entry => entry && hasTag(entry, "terrain") && typeof entry.id === "string")
 			.sort((a, b) => a.layer - b.layer);
+		const noiseMaterials = configuredBlocks
+			.map((entry, index) => {
+				if (!entry || typeof entry === "string" || !hasTag(entry, "noise") || typeof entry.id !== "string") return null;
+				const source = entry.noise && typeof entry.noise === "object" ? entry.noise : {};
+				const noiseType = ["value", "simplex", "perlin", "cellular"].includes(source.type) ? source.type : "perlin";
+				const noiseScale = Math.max(0.003, Math.min(0.04, Number.isFinite(source.scale) ? source.scale : 0.012));
+				const noiseOctaves = Math.max(1, Math.min(8, Math.trunc(source.octaves || 4)));
+				const noisePersistence = Math.max(0.2, Math.min(0.8, Number.isFinite(source.persistence) ? source.persistence : 0.5));
+				const priority = Math.max(-1000, Math.min(1000, Math.trunc(Number.isFinite(source.priority) ? source.priority : 0)));
+				const materialSeed = entry.id.split("").reduce(
+					(value, character) => Math.imul(value ^ character.charCodeAt(0), 16777619),
+					seed | 0
+				);
+				return {
+					priority,
+					seed: materialSeed,
+					settings: { noiseType, noiseScale, noiseOctaves, noisePersistence },
+					block: Blocks.get(entry.id, undefined, "minecraft:stone")
+				};
+			})
+			.filter(Boolean);
+		const materialRegionScale = 5 / Math.max(1, Number.isFinite(this.cfg.mapSize) ? this.cfg.mapSize : 3072);
+		const noiseMaterialAt = (x, z) => {
+			let winner = null;
+			let priority = -Infinity;
+			for (const material of noiseMaterials) {
+				if (material.priority <= priority) continue;
+				if (biomeNoise(material.seed, x * materialRegionScale, z * materialRegionScale, material.settings) < 0.5) continue;
+				winner = material;
+				priority = material.priority;
+			}
+			return winner;
+		};
 		const layerBlocks = new Map();
 		for (const entry of terrainLayers) {
 			const layer = entry.layer;
@@ -174,6 +207,10 @@ export class ChunkBuilder {
 					const { top, sub } = Blocks.surface(c.surface, x, z, seed, c.roadClass, c.biome);
 					w.run(x, Math.max(bottomY + 1, c.h - 3), c.h - 1, z, sub);
 					w.set(x, c.h, z, top);
+				}
+				if (!specialSurface && c.h >= c.water) {
+					const noiseMaterial = noiseMaterialAt(x, z);
+					if (noiseMaterial) w.set(x, c.h, z, noiseMaterial.block);
 				}
 				const biomeSurface = c.customBiome && storedBiomeSurfaces.get(c.customBiome.name);
 				if (biomeSurface && !specialSurface && c.h >= c.water) w.set(x, c.h, z, biomeSurface);
@@ -404,8 +441,12 @@ export class ChunkBuilder {
 			const entry = entries[index];
 			if (!entry || typeof entry.block !== "string") continue;
 			const spacing = Math.max(1, Math.min(128, Math.trunc(entry.spread || 12)));
-			const block = Blocks.get(entry.block, undefined, "minecraft:air");
 			const featureSeed = seed + 18001 + index * 1013;
+			if (entry.mode === "ores") {
+				yield* this.customOreFeatures(w, x0, z0, col, entry, spacing, featureSeed);
+				continue;
+			}
+			const block = Blocks.get(entry.block, undefined, "minecraft:air");
 			for (let i = 0; i < 16; i++) {
 				for (let k = 0; k < 16; k++) {
 					const x = x0 + i;
@@ -423,6 +464,86 @@ export class ChunkBuilder {
 				}
 				yield;
 			}
+		}
+	}
+
+	*customOreFeatures(w, x0, z0, col, entry, spacing, featureSeed) {
+		const amount = Math.max(1, Math.min(64, Math.trunc(entry.amount || 8)));
+		const shape = ["splotch", "bubbled", "randomGrouped"].includes(entry.oreShape) ? entry.oreShape : "splotch";
+		const block = Blocks.get(entry.block, undefined, "minecraft:stone");
+		const directions = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
+		for (let i = 0; i < 16; i++) {
+			for (let k = 0; k < 16; k++) {
+				const x = x0 + i;
+				const z = z0 + k;
+				const column = col(x, z);
+				if (column.h < column.water || column.h >= this.cfg.maximumHeight || column.road || column.lot || column.field) continue;
+				if (hash2(x, z, featureSeed) >= 1 / (spacing * spacing)) continue;
+
+				const minimumY = this.cfg.bottomY + 4;
+				const maximumY = Math.min(column.h - 4, this.cfg.maximumHeight - 2);
+				if (maximumY < minimumY) continue;
+				const centerY = minimumY + Math.floor(hash2(x, z, featureSeed + 17) * (maximumY - minimumY + 1));
+				const radius = Math.max(1, Math.ceil(Math.cbrt(amount)));
+				const angle = hash2(x, z, featureSeed + 29) * Math.PI * 2;
+				const offsets = [];
+				const used = new Set();
+				let previous = [0, 0, 0];
+				const addOffset = (dx, dy, dz) => {
+					const key = `${dx},${dy},${dz}`;
+					if (used.has(key)) return false;
+					used.add(key);
+					offsets.push([dx, dy, dz]);
+					previous = [dx, dy, dz];
+					return true;
+				};
+				const random = (attempt, salt) => hash2(x + attempt * 19, z - attempt * 31, featureSeed + salt);
+
+				for (let attempt = 0; attempt < amount * 20 && offsets.length < amount; attempt++) {
+					const first = random(attempt, 43);
+					const second = random(attempt, 79);
+					const third = random(attempt, 113);
+					let dx;
+					let dy;
+					let dz;
+					if (shape === "bubbled") {
+						dx = Math.floor(first * (radius * 2 + 1)) - radius;
+						dy = Math.floor(second * (radius * 2 + 1)) - radius;
+						dz = Math.floor(third * (radius * 2 + 1)) - radius;
+						if (dx * dx + dy * dy + dz * dz > radius * radius + 1) continue;
+					} else if (shape === "splotch") {
+						const along = (offsets.length / Math.max(1, amount - 1) - 0.5) * Math.max(2, Math.ceil(amount / 4));
+						const jitter = (first - 0.5) * 2;
+						dx = Math.round(Math.cos(angle) * along - Math.sin(angle) * jitter);
+						dz = Math.round(Math.sin(angle) * along + Math.cos(angle) * jitter);
+						dy = Math.round((second - 0.5) * 2);
+					} else {
+						const direction = directions[Math.floor(first * directions.length)];
+						dx = previous[0] + direction[0];
+						dy = previous[1] + direction[1];
+						dz = previous[2] + direction[2];
+					}
+					addOffset(dx, dy, dz);
+				}
+
+				for (let attempt = 0; offsets.length < amount && attempt < amount * 40; attempt++) {
+					const direction = directions[Math.floor(random(attempt, 197) * directions.length)];
+					addOffset(previous[0] + direction[0], previous[1] + direction[1], previous[2] + direction[2]);
+				}
+
+				for (const [dx, dy, dz] of offsets) {
+					const px = x + dx;
+					const py = centerY + dy;
+					const pz = z + dz;
+					if (px < x0 || px >= x0 + 16 || pz < z0 || pz >= z0 + 16) continue;
+					const target = col(px, pz);
+					if (py <= this.cfg.bottomY || py >= target.h - 1 || target.road || target.lot || target.field) continue;
+					if (this.cfg.cavesEnabled !== false && caveCarvesAt(seed, px, py, pz, this.cfg)) continue;
+					w.set(px, py, pz, block);
+				}
+			}
+			yield;
 		}
 	}
 

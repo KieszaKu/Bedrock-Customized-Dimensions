@@ -1,7 +1,7 @@
 import { FloraConfig } from "./FloraConfig.js";
 
 export const WorldConfig = {
-	dimensionId: "dz:vostrovia",
+	dimensionId: "libdim:world",
 	worldType: "dayz",
 	seedOverride: null,
 	mapSize: 3072,
@@ -38,6 +38,7 @@ export const WorldConfig = {
 	riverWidth: 14,
 	riverDepth: 10,
 	riverSmoothing: 0.6,
+	riverBiome: "*",
 	biomes: [],
 	blockLayers: [],
 	decorations: {
