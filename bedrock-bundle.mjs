@@ -144,6 +144,7 @@ export function dayzConfigOverrides(config, dimensionId) {
     riverWidth: config.riverWidth,
     riverDepth: config.riverDepth,
     riverSmoothing: config.riverSmoothing,
+    riverBiome: config.riverBiome || "*",
     biomes: config.biomes.map(biome => ({ ...biome })),
     decorations: {
       features: {
@@ -175,6 +176,7 @@ export function dayzConfigOverrides(config, dimensionId) {
       tag: block.tag || block.tags?.[0] || "terrain",
       layer: Number.isInteger(block.layer) ? block.layer : index,
       biome: block.biome || "",
+      ...(block.noise ? { noise: { ...block.noise } } : {}),
       ...(block.coastModes ? { coastModes: { ...block.coastModes } } : {})
     })),
     layerThickness: 8,
@@ -202,7 +204,7 @@ export function bundleDayzSources(sourceMap, config, dimensionId) {
     entryPath,
     mainSource.replace(
       initCall,
-      `Object.assign(__require("worldgen/WorldConfig.js").WorldConfig, __STRATA_CONFIG__);\n${initCall}`
+      `Object.assign(__require("worldgen/WorldConfig.js").WorldConfig, __LIBDIM_CONFIG__);\n${initCall}`
     )
   );
 
@@ -214,7 +216,7 @@ export function bundleDayzSources(sourceMap, config, dimensionId) {
     worldPath,
     worldSource.replace(
       presetCall,
-      `${presetCall}\n\t\t\tObject.assign(WorldConfig, __STRATA_CONFIG__);`
+      `${presetCall}\n\t\t\tObject.assign(WorldConfig, __LIBDIM_CONFIG__);`
     )
   );
 
@@ -225,8 +227,8 @@ export function bundleDayzSources(sourceMap, config, dimensionId) {
 
   return `import * as __MINECRAFT_SERVER__ from "@minecraft/server";
 
-const __STRATA_EDITOR_CONFIG__ = ${JSON.stringify(config)};
-const __STRATA_CONFIG__ = ${JSON.stringify(overrides, null, 2)};
+const __LIBDIM_EDITOR_CONFIG__ = ${JSON.stringify(config)};
+const __LIBDIM_CONFIG__ = ${JSON.stringify(overrides, null, 2)};
 const __moduleFactories = {
 ${factories.join(",\n")}
 };

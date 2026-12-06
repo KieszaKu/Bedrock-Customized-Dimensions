@@ -2,7 +2,7 @@ import { caveCarvesAt, noise2, riverStrengthAt, sampleHeight, selectBiomeAt } fr
 import { createDayzBundle } from "./bedrock-bundle.mjs";
 
 const defaults = {
-  worldName: "World",
+  worldName: "LibDim World",
   seed: 24816,
   noiseType: "value",
   scale: 0.012,
@@ -37,6 +37,7 @@ const defaults = {
   riverWidth: 14,
   riverDepth: 10,
   riverSmoothing: 0.6,
+  riverBiome: "*",
   areaSize: 32,
   minY: -64,
   maxY: 319,
@@ -75,6 +76,7 @@ const scriptApiVersion = "2.10.0";
 const blockSlots = [];
 const blockTagOptions = [
   { value: "terrain", label: "Terrain layer" },
+  { value: "noise", label: "Noise material" },
   { value: "decoration", label: "Decoration" },
   { value: "stored_biome", label: "Stored biome surface" },
   { value: "coast", label: "Coast modifier" }
@@ -118,8 +120,7 @@ let resourceFiles = new Map();
 let objectUrls = new Map();
 let resourcePackHint = "";
 const formatMeta = {
-  bedrock: { file: "scripts/main.js", note: "Installable .mcpack · DayZ world generator", tab: "tab-bedrock" },
-  java: { file: "NoiseField.java", note: "Java 17+ · standalone terrain noise utility", tab: "tab-java" },
+  bedrock: { file: "scripts/main.js", note: "Installable .mcpack · LibDim Bedrock world generator", tab: "tab-bedrock" },
   config: { file: "noise.config.json", note: "JSON · portable generator settings", tab: "tab-config" }
 };
 
@@ -139,7 +140,7 @@ const output = document.querySelector("#code-output");
 
 function dimensionIdentifier(worldName) {
   const slug = worldName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
-  return `LibDim:${slug || "world"}`;
+  return `libdim:${slug || "world"}`;
 }
 
 function findResourceFile(suffix) {
@@ -232,6 +233,22 @@ function blockTags(block) {
   return [...new Set(tags.map(tag => tag === "island_coast" ? "coast" : tag))];
 }
 
+function defaultBlockNoiseConfig() {
+  return { type: "perlin", scale: 0.012, octaves: 4, persistence: 0.5, priority: 0 };
+}
+
+function normalizeBlockNoiseConfig(value) {
+  const noise = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const numberOr = (key, fallback) => Number.isFinite(Number(noise[key])) ? Number(noise[key]) : fallback;
+  return {
+    type: ["value", "simplex", "perlin", "cellular"].includes(noise.type) ? noise.type : "perlin",
+    scale: Math.max(0.003, Math.min(0.04, numberOr("scale", 0.012))),
+    octaves: Math.max(1, Math.min(8, Math.trunc(numberOr("octaves", 4)))),
+    persistence: Math.max(0.2, Math.min(0.8, numberOr("persistence", 0.5))),
+    priority: Math.max(-1000, Math.min(1000, Math.trunc(numberOr("priority", 0))))
+  };
+}
+
 function blockHasTag(block, tag) {
   return blockTags(block).includes(tag);
 }
@@ -248,6 +265,7 @@ function applyBlockTags(block, tags) {
   if (blockHasTag(block, "coast") && !block.coastModes) {
     block.coastModes = { water: false, edge: true, underwater: true };
   }
+  if (blockHasTag(block, "noise") && !block.noise) block.noise = defaultBlockNoiseConfig();
   if (blockHasTag(block, "flora") && !blockHasTag(block, "stored_biome") && !block.biome) block.biome = "*";
   const storedBiomeAlreadyUsed = blockSlots.some((other, index) =>
     index !== selectedBlockSlot && blockHasTag(other, "stored_biome") && other.biome === block.biome
@@ -337,9 +355,11 @@ function renderDecorationControls() {
   document.getElementById("custom-tree-config").hidden = !selectedDecorations.has("features.customTrees");
   document.getElementById("custom-flora-config").hidden = !selectedDecorations.has("features.customFlora");
   document.getElementById("custom-river-config").hidden = !selectedDecorations.has("features.rivers");
+  updateCustomFloraModeControls();
   renderCustomEntryLists();
   refreshDecorationBlockOptions();
   refreshStructureBiomeOptions();
+  refreshRiverBiomeOptions();
   const standardEntries = [
     ...decorationOptions.features.filter(entry => !["customTrees", "customFlora", "rivers"].includes(entry.key))
       .map(entry => `features.${entry.key}`),
@@ -376,6 +396,20 @@ function refreshStructureBiomeOptions() {
   select.value = biomeSlots.some(biome => biome.name === current) ? current : "*";
 }
 
+function refreshRiverBiomeOptions() {
+  const select = document.getElementById("river-biome-select");
+  if (!select) return;
+  const current = select.value || "*";
+  select.replaceChildren(new Option("Global · any biome", "*"));
+  biomeSlots.forEach(biome => select.add(new Option(biome.name, biome.name)));
+  select.value = biomeSlots.some(biome => biome.name === current) ? current : "*";
+}
+
+function updateCustomFloraModeControls() {
+  const mode = document.getElementById("custom-flora-mode").value;
+  document.getElementById("custom-flora-ore-settings").hidden = mode !== "ores";
+}
+
 function renderCustomEntryLists() {
   const render = (id, entries, describe, removeAt) => {
     const list = document.getElementById(id);
@@ -389,7 +423,9 @@ function renderCustomEntryLists() {
     });
   };
   render("custom-tree-list", customTrees, tree => `${tree.name} · ${tree.minHeight}-${tree.maxHeight}h`, index => customTrees.splice(index, 1));
-  render("custom-flora-list", customFlora, flora => `${flora.name} · ${flora.mode} / ${flora.spread}`, index => customFlora.splice(index, 1));
+  render("custom-flora-list", customFlora, flora =>
+    `${flora.name} · ${flora.mode} / ${flora.spread}${flora.mode === "ores" ? ` / ${flora.amount} blocks · ${flora.oreShape}` : ""}`,
+  index => customFlora.splice(index, 1));
   render("custom-structure-list", customStructures, structure =>
     `${structure.id} · ${structure.biome === "*" ? "global" : structure.biome} / ${structure.spacing}b`,
   index => customStructures.splice(index, 1));
@@ -487,6 +523,25 @@ function renderBlockSlots() {
   document.getElementById("coast-water-toggle").checked = Boolean(coastModes.water);
   document.getElementById("coast-edge-toggle").checked = coastModes.edge !== false;
   document.getElementById("coast-underwater-toggle").checked = coastModes.underwater !== false;
+  const hasNoiseTag = currentBlock && blockHasTag(currentBlock, "noise");
+  document.getElementById("block-noise-config").hidden = !hasNoiseTag;
+  if (hasNoiseTag) {
+    const noise = normalizeBlockNoiseConfig(currentBlock.noise);
+    document.getElementById("block-noise-type").value = noise.type;
+    document.getElementById("block-noise-priority").value = String(noise.priority);
+    const scaleInput = document.getElementById("block-noise-scale");
+    scaleInput.value = String(noise.scale);
+    scaleInput.style.setProperty("--progress", `${(noise.scale - 0.003) / (0.04 - 0.003) * 100}%`);
+    document.getElementById("block-noise-scale-value").textContent = noise.scale.toFixed(3);
+    const octavesInput = document.getElementById("block-noise-octaves");
+    octavesInput.value = String(noise.octaves);
+    octavesInput.style.setProperty("--progress", `${(noise.octaves - 1) / 7 * 100}%`);
+    document.getElementById("block-noise-octaves-value").textContent = String(noise.octaves);
+    const persistenceInput = document.getElementById("block-noise-persistence");
+    persistenceInput.value = String(noise.persistence);
+    persistenceInput.style.setProperty("--progress", `${(noise.persistence - 0.2) / 0.6 * 100}%`);
+    document.getElementById("block-noise-persistence-value").textContent = noise.persistence.toFixed(2);
+  }
   biomeInput.replaceChildren();
   const targetBiome = currentBlock ? currentBlock.biome : "";
   if (hasFloraTag) {
@@ -722,6 +777,7 @@ function renderBiomeSlots() {
   });
   document.getElementById("biome-count").textContent = `${biomeSlots.length} ${biomeSlots.length === 1 ? "BIOME" : "BIOMES"}`;
   refreshStructureBiomeOptions();
+  refreshRiverBiomeOptions();
 }
 
 function resetBiomeForm() {
@@ -859,8 +915,12 @@ function readConfig() {
   config.riverWidth = Number.isFinite(riverWidth) ? Math.max(4, Math.min(48, riverWidth)) : defaults.riverWidth;
   config.riverDepth = Number.isFinite(riverDepth) ? Math.max(2, Math.min(40, riverDepth)) : defaults.riverDepth;
   config.riverSmoothing = Number.isFinite(riverSmoothing) ? Math.max(0, Math.min(1, riverSmoothing)) : defaults.riverSmoothing;
+  config.riverBiome = document.getElementById("river-biome-select").value || "*";
   for (const id of checks) config[id] = document.getElementById(id).checked;
-  config.blocks = blockSlots.map(block => ({ ...block }));
+  config.blocks = blockSlots.map(block => ({
+    ...block,
+    ...(block.noise ? { noise: { ...block.noise } } : {})
+  }));
   config.biomes = biomeSlots.map(biome => ({ ...biome }));
   config.decorations = {
     features: {},
@@ -1843,10 +1903,12 @@ LibDim settings:
 - Water level: ${config.waterLevel}
 - Relief: hill height ${Math.round(config.amplitude / 2)}, peak height ${Math.round(config.amplitude * (18 / 52))}
 - Noise: ${config.noiseType}, scale ${config.scale}, ${config.octaves} detail layers, persistence ${config.persistence}
+- River scope: ${config.riverBiome === "*" ? "global" : config.riverBiome}
 - Custom surface regions: ${config.biomes.length ? config.biomes.map(biome => `${biome.name} (Y ${biome.y}+, priority ${biome.priority ?? 0}, ${biome.color})`).join("; ") : "none"}
 - Terrain layers: ${config.blocks.filter(block => blockHasTag(block, "terrain")).length
     ? config.blocks.filter(block => blockHasTag(block, "terrain")).sort((a, b) => a.layer - b.layer).map(block => `layer ${block.layer}: ${block.id}`).join(", ")
     : "template surface blocks"}
+- Noise materials: ${config.blocks.filter(block => blockHasTag(block, "noise")).map(block => `${block.id} (${block.noise?.type ?? "perlin"}, scale ${block.noise?.scale ?? 0.012}, priority ${block.noise?.priority ?? 0})`).join(", ") || "none"}
 - Decoration-tagged blocks: ${config.blocks.filter(block => blockHasTag(block, "decoration")).map(block => block.id).join(", ") || "none"}
 - Custom tree features: ${config.decorations.customTrees.map(tree => `${tree.name} (${tree.minHeight}-${tree.maxHeight} blocks, ${tree.canopyShape} canopy)`).join(", ") || "none"}
 - Custom flora features: ${config.decorations.customFlora.map(flora => `${flora.name} (${flora.mode}, spread ${flora.spread})`).join(", ") || "none"}
@@ -1854,7 +1916,7 @@ LibDim settings:
 - Stored-biome surfaces: ${config.blocks.filter(block => blockHasTag(block, "stored_biome")).map(block => `${block.biome || "unassigned"}: ${block.id}`).join(", ") || "none"}
 - Decorations: ${JSON.stringify(config.decorations)}
 
-Biome regions use their own seeded X/Z noise and apply from the configured surface Y upward. Higher biome priority wins when eligible regions overlap; equal priorities preserve the existing list order. A biome's Custom Noise toggle enables its own algorithm, scale, detail, and persistence settings; otherwise it shares the default biome-region field. Recognized names such as Desert and Snow select matching surface classifications; other names use temperate surfaces. Their colors are heightmap-only because Script API cannot register native biome IDs. Terrain tags use zero-based 8-block bands; duplicate band numbers are rejected, gaps use stone, and the highest configured band continues toward the surface. Coast modifier blocks can independently replace ocean water, underwater column surfaces, and island shoreline surfaces. Blocks may combine multiple tags. Decoration-tagged blocks are selectable as canopy, log, trunk-base, and custom flora blocks. Custom trees use the selected trunk-base block in the bottommost trunk layer, the log block above it and in branches, and the canopy block for leaves. Custom flora can use deterministic random spread or grouped noise placement. Custom structure IDs are placed on a deterministic grid globally or only in the selected biome. The referenced .mcstructure assets must be present in an active behavior pack under the matching structures/ namespace; this generated pack contains the configured IDs and placement logic but cannot invent or bundle structure assets that were not supplied. Invalid block IDs are reported in the content log and replaced with a fallback so a typo does not stop chunk generation. Stored-biome tags override the top surface for their selected biome. Existing template roads, flora, ponds, farms, structure catalog, settlement lots/props, villages, cities, airports, and military sites retain their enabled defaults.
+Biome regions use their own seeded X/Z noise and apply from the configured surface Y upward. Higher biome priority wins when eligible regions overlap; equal priorities preserve the existing list order. A biome's Custom Noise toggle enables its own algorithm, scale, detail, and persistence settings; otherwise it shares the default biome-region field. Recognized names such as Desert and Snow select matching surface classifications; other names use temperate surfaces. Their colors are heightmap-only because Script API cannot register native biome IDs. Terrain tags use zero-based 8-block bands; duplicate band numbers are rejected, gaps use stone, and the highest configured band continues toward the surface. Noise-tagged blocks define independent material regions with selectable Value, Simplex, Perlin/gradient, or Cellular noise; regions activate at 50%, and the highest priority wins overlaps, with palette order breaking ties. Noise materials replace ordinary dry terrain surfaces only, leaving roads, stored-biome surfaces, coast modifiers, and decoration block IDs intact. Coast modifier blocks can independently replace ocean and river water, underwater column surfaces, and island shoreline surfaces. Blocks may combine multiple tags. Decoration-tagged blocks are selectable as canopy, log, trunk-base, and custom flora blocks. Custom trees use the selected trunk-base block in the bottommost trunk layer, the log block above it and in branches, and the canopy block for leaves. Custom flora can use deterministic random spread or grouped noise placement, or create underground ore clusters with a chosen shape and block amount. Custom structure IDs are placed on a deterministic grid globally or only in the selected biome. The referenced .mcstructure assets must be present in an active behavior pack under the matching structures/ namespace; this generated pack contains the configured IDs and placement logic but cannot invent or bundle structure assets that were not supplied. Invalid block IDs are reported in the content log and replaced with a fallback so a typo does not stop chunk generation. Stored-biome tags override the top surface for their selected biome. Existing template roads, flora, ponds, farms, structure catalog, settlement lots/props, villages, cities, airports, and military sites retain their enabled defaults.
 
 1. Import this .mcpack into Minecraft Bedrock.
 2. Create or edit a world and activate this behavior pack.
@@ -1941,6 +2003,7 @@ function editorConfigFromRuntime(runtime) {
     riverWidth: runtime.riverWidth,
     riverDepth: runtime.riverDepth,
     riverSmoothing: runtime.riverSmoothing,
+    riverBiome: runtime.riverBiome,
     island: runtime.islandMode,
     ridged: runtime.ridgedPeaks,
     warp: runtime.domainWarp,
@@ -1994,10 +2057,12 @@ function normalizeImportedConfig(source) {
       return { id: block, tag: "terrain", tags: ["terrain"], layer: index };
     }
     if (!isRecord(block) || typeof block.id !== "string") throw new Error(`Imported block entry ${index + 1} is invalid.`);
+    const tags = Array.isArray(block.tags) ? [...block.tags] : [block.tag || "terrain"];
     return {
       ...block,
-      tags: Array.isArray(block.tags) ? [...block.tags] : [block.tag || "terrain"],
-      layer: Number.isFinite(Number(block.layer)) ? Number(block.layer) : index
+      tags,
+      layer: Number.isFinite(Number(block.layer)) ? Number(block.layer) : index,
+      ...(tags.includes("noise") ? { noise: normalizeBlockNoiseConfig(block.noise) } : {})
     };
   });
   const biomes = Array.isArray(merged.biomes) ? merged.biomes : [];
@@ -2008,6 +2073,10 @@ function normalizeImportedConfig(source) {
     const color = typeof biome.color === "string" && /^#[0-9a-f]{6}$/i.test(biome.color) ? biome.color : "#8a9b70";
     return { ...biome, y: Number(biome.y), color };
   });
+  merged.riverBiome = typeof merged.riverBiome === "string"
+    && merged.biomes.some(biome => biome.name === merged.riverBiome)
+    ? merged.riverBiome
+    : "*";
 
   const defaultsForFeatures = { roads: true, rivers: false, flora: true, ponds: true, farms: true, customTrees: false, customFlora: false };
   const defaultsForStructures = { catalog: true, settlementLots: true, village: true, city: true, airport: true, military: true };
@@ -2027,16 +2096,25 @@ function normalizeImportedConfig(source) {
         : Array.isArray(decorations.customStructures) ? decorations.customStructures.filter(isRecord).map(entry => ({ ...entry })) : []
     },
     customTrees: Array.isArray(decorations.customTrees) ? decorations.customTrees.filter(isRecord).map(entry => ({ ...entry })) : [],
-    customFlora: Array.isArray(decorations.customFlora) ? decorations.customFlora.filter(isRecord).map(entry => ({ ...entry })) : []
+    customFlora: Array.isArray(decorations.customFlora) ? decorations.customFlora.filter(isRecord).map(entry => ({
+      ...entry,
+      mode: ["spread", "grouped", "ores"].includes(entry.mode) ? entry.mode : "spread",
+      amount: Number.isInteger(Number(entry.amount)) && Number(entry.amount) >= 1 && Number(entry.amount) <= 64
+        ? Number(entry.amount)
+        : 8,
+      oreShape: ["splotch", "bubbled", "randomGrouped"].includes(entry.oreShape) ? entry.oreShape : "splotch"
+    })) : []
   };
   return merged;
 }
 
 function editorConfigFromMainScript(source) {
   source = source.replace(/^\uFEFF/, "");
-  const editorConfig = parseEmbeddedJsonObject(source, "__LibDim_EDITOR_CONFIG__");
+  const editorConfig = parseEmbeddedJsonObject(source, "__LIBDIM_EDITOR_CONFIG__")
+    || parseEmbeddedJsonObject(source, "__STRATA_EDITOR_CONFIG__");
   if (editorConfig) return normalizeImportedConfig(editorConfig);
-  const runtimeConfig = parseEmbeddedJsonObject(source, "__LibDim_CONFIG__");
+  const runtimeConfig = parseEmbeddedJsonObject(source, "__LIBDIM_CONFIG__")
+    || parseEmbeddedJsonObject(source, "__STRATA_CONFIG__");
   if (runtimeConfig) return normalizeImportedConfig(editorConfigFromRuntime(runtimeConfig));
   const olderNoiseConfig = parseEmbeddedJsonObject(source, "NOISE_CONFIG");
   if (olderNoiseConfig) return normalizeImportedConfig(olderNoiseConfig);
@@ -2185,6 +2263,7 @@ function applyImportedConfig(config) {
   renderDecorationControls();
   renderBlockSlots();
   renderBiomeSlots();
+  document.getElementById("river-biome-select").value = config.riverBiome;
   document.getElementById("tab-bedrock").click();
 }
 
@@ -2313,6 +2392,11 @@ document.getElementById("decoration-editor").addEventListener("change", event =>
   renderDecorationControls();
   update();
 });
+document.getElementById("custom-flora-mode").addEventListener("change", () => {
+  updateCustomFloraModeControls();
+  update();
+});
+document.getElementById("river-biome-select").addEventListener("change", update);
 document.getElementById("add-custom-tree").addEventListener("click", () => {
   const name = document.getElementById("custom-tree-name").value.trim();
   const minHeight = Number(document.getElementById("custom-tree-min-height").value);
@@ -2357,8 +2441,10 @@ document.getElementById("add-custom-tree").addEventListener("click", () => {
 document.getElementById("add-custom-flora").addEventListener("click", () => {
   const name = document.getElementById("custom-flora-name").value.trim();
   const spread = Number(document.getElementById("custom-flora-spread").value);
+  const amount = Number(document.getElementById("custom-flora-amount").value);
   const block = document.getElementById("custom-flora-block").value;
   const mode = document.getElementById("custom-flora-mode").value;
+  const oreShape = document.getElementById("custom-flora-ore-shape").value;
   const status = document.getElementById("custom-flora-status");
   if (!name || !block) {
     status.textContent = "Enter a feature name and choose a Decoration block.";
@@ -2368,7 +2454,11 @@ document.getElementById("add-custom-flora").addEventListener("click", () => {
     status.textContent = "Random spread must be a whole number from 1 to 128.";
     return;
   }
-  customFlora.push({ name, spread, block, mode });
+  if (mode === "ores" && (!Number.isInteger(amount) || amount < 1 || amount > 64)) {
+    status.textContent = "Ore block amount must be a whole number from 1 to 64.";
+    return;
+  }
+  customFlora.push({ name, spread, block, mode, amount, oreShape });
   document.getElementById("custom-flora-name").value = "";
   status.textContent = `${name} added using ${mode} placement.`;
   renderCustomEntryLists();
@@ -2534,6 +2624,7 @@ document.getElementById("block-id-input").addEventListener("input", event => {
         tag: tags[0],
         layer: Number.isInteger(layer) ? layer : nextLayerNumber(),
         biome: initialBiome,
+        ...(tags.includes("noise") ? { noise: defaultBlockNoiseConfig() } : {}),
         ...(tags.includes("coast") ? { coastModes: { water: false, edge: true, underwater: true } } : {})
       });
       pendingBlockTags = [];
@@ -2556,6 +2647,34 @@ document.getElementById("block-tag-select").addEventListener("change", event => 
     pendingBlockTags = [...new Set([...pendingBlockTags, tag])];
     renderBlockSlots();
   }
+});
+
+const blockNoiseConfig = document.getElementById("block-noise-config");
+blockNoiseConfig.addEventListener("input", event => {
+  const input = event.target;
+  if (input.id === "block-noise-scale") {
+    input.style.setProperty("--progress", `${(Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100}%`);
+    document.getElementById("block-noise-scale-value").textContent = Number(input.value).toFixed(3);
+  } else if (input.id === "block-noise-octaves") {
+    input.style.setProperty("--progress", `${(Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100}%`);
+    document.getElementById("block-noise-octaves-value").textContent = input.value;
+  } else if (input.id === "block-noise-persistence") {
+    input.style.setProperty("--progress", `${(Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100}%`);
+    document.getElementById("block-noise-persistence-value").textContent = Number(input.value).toFixed(2);
+  }
+});
+blockNoiseConfig.addEventListener("change", () => {
+  const block = blockSlots[selectedBlockSlot];
+  if (!block || !blockHasTag(block, "noise")) return;
+  block.noise = normalizeBlockNoiseConfig({
+    type: document.getElementById("block-noise-type").value,
+    priority: document.getElementById("block-noise-priority").value,
+    scale: document.getElementById("block-noise-scale").value,
+    octaves: document.getElementById("block-noise-octaves").value,
+    persistence: document.getElementById("block-noise-persistence").value
+  });
+  renderBlockSlots();
+  update();
 });
 
 document.getElementById("block-layer-input").addEventListener("change", event => {
@@ -2687,7 +2806,17 @@ document.getElementById("copy-button").addEventListener("click", async event => 
 
 const importButton = document.getElementById("import-button");
 const importInput = document.getElementById("import-pack-input");
-importButton.addEventListener("click", () => importInput.click());
+importButton.addEventListener("click", () => {
+  if (typeof importInput.showPicker === "function") {
+    try {
+      importInput.showPicker();
+      return;
+    } catch (error) {
+      console.warn("The file picker could not be opened with showPicker(); falling back to click().", error);
+    }
+  }
+  importInput.click();
+});
 importInput.addEventListener("change", async event => {
   const file = event.currentTarget.files[0];
   if (!file) return;
@@ -2722,7 +2851,7 @@ document.getElementById("download-button").addEventListener("click", async event
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = isBedrock
-      ? `${dimensionIdentifier(config.worldName).split(":")[1]}-dayz-addon.mcpack`
+      ? `${dimensionIdentifier(config.worldName).split(":")[1]}.mcpack`
       : formatMeta[activeFormat].file;
     document.body.append(anchor);
     anchor.click();

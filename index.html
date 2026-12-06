@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090711">
   <title>LibDim — Minecraft Noise Studio</title>
+  <link rel="icon" type="image/png" href="./icon.png">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -14,15 +15,14 @@
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="LibDim home">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <img class="brand-icon" src="./icon.png" alt="">
         <span>LibDim<span class="brand-dot">.</span></span>
       </a>
       <div class="topbar-meta">
         <span class="status-pip"></span>
         <span>NOISE STUDIO</span>
-        <span class="version-tag">BEDROCK + JAVA</span>
+        <span class="version-tag">BEDROCK JS</span>
       </div>
-      <a class="github-link" href="https://learn.microsoft.com/minecraft/creator/scriptapi/" target="_blank" rel="noreferrer">SCRIPT API <span aria-hidden="true">↗</span></a>
     </header>
 
     <main>
@@ -47,7 +47,7 @@
             <div class="seed-input-wrap">
               <input id="world-name" name="world-name" type="text" maxlength="40" value="LibDim World" autocomplete="off">
             </div>
-            <small class="world-name-hint">Names the DayZ add-on and its custom dimension.</small>
+            <small class="world-name-hint">Names the Bedrock add-on and its custom dimension.</small>
           </div>
 
           <div class="seed-field">
@@ -131,13 +131,18 @@
                 <input id="lacunarity" type="range" min="1.25" max="3.5" step="0.05" value="2">
                 <div class="range-hints"><span>WIDE OCTAVES</span><span>FINE DETAIL</span></div>
               </div>
-              <label class="noise-mode-field" for="fractal-type">FRACTAL MODE
-                <select id="fractal-type" class="block-config-select">
-                  <option value="fbm">FBM · layered terrain</option>
-                  <option value="ridged">Ridged · sharp crests</option>
-                  <option value="pingpong">Ping-pong · folded detail</option>
-                </select>
-              </label>
+              <div class="noise-generator-grid noise-selector-grid">
+                <label class="noise-mode-field noise-selector-card" for="fractal-type">
+                  <span class="noise-choice-icon" aria-hidden="true">ƒ</span>
+                  <span class="noise-selector-copy"><span class="section-kicker">FRACTAL MODE</span>
+                    <select id="fractal-type" class="block-config-select">
+                      <option value="fbm">FBM · layered terrain</option>
+                      <option value="ridged">Ridged · sharp crests</option>
+                      <option value="pingpong">Ping-pong · folded detail</option>
+                    </select>
+                  </span>
+                </label>
+              </div>
               <div class="terrain-shaping-settings">
                 <span class="section-kicker">MOUNTAINS & COAST SHAPING</span>
                 <label class="toggle-row compact-feature-toggle" for="mountains-enabled">
@@ -204,14 +209,19 @@
                   <span class="toggle-track" aria-hidden="true"></span>
                 </label>
               </div>
-              <label class="noise-mode-field" for="cave-noise-type">CAVE NOISE TYPE
-                <select id="cave-noise-type" class="block-config-select">
-                  <option value="value">Value · smooth volumes</option>
-                  <option value="perlin">Perlin · winding passages</option>
-                  <option value="simplex">Simplex · organic tunnels</option>
-                  <option value="cellular">Cellular · cavern pockets</option>
-                </select>
-              </label>
+              <div class="noise-generator-grid noise-selector-grid">
+                <label class="noise-mode-field noise-selector-card" for="cave-noise-type">
+                  <span class="noise-choice-icon" aria-hidden="true">3D</span>
+                  <span class="noise-selector-copy"><span class="section-kicker">CAVE NOISE TYPE</span>
+                    <select id="cave-noise-type" class="block-config-select">
+                      <option value="value">Value · smooth volumes</option>
+                      <option value="perlin">Perlin · winding passages</option>
+                      <option value="simplex">Simplex · organic tunnels</option>
+                      <option value="cellular">Cellular · cavern pockets</option>
+                    </select>
+                  </span>
+                </label>
+              </div>
               <div class="slider-list cave-slider-list">
                 <div class="slider-control">
                   <div class="slider-label"><label for="cave-frequency">Frequency</label><output id="cave-frequency-value" for="cave-frequency">0.035</output></div>
@@ -287,6 +297,7 @@
                     <select class="block-config-select" id="block-tag-select" aria-label="Add a block tag">
                       <option value="">Add a tag...</option>
                       <option value="terrain">Terrain layer</option>
+                      <option value="noise">Noise material</option>
                       <option value="decoration">Decoration</option>
                       <option value="stored_biome">Stored biome surface</option>
                       <option value="coast">Coast modifier</option>
@@ -298,9 +309,27 @@
                   <select class="block-config-select" id="block-biome-input"></select>
                 </div>
               </div>
+              <details class="block-noise-config" id="block-noise-config" open hidden>
+                <summary><span class="section-kicker">NOISE MATERIAL</span><strong>Per-block region settings</strong></summary>
+                <p>Each block gets a seeded noise region. Regions activate at 50%; higher priority wins overlaps, and ties follow palette order. Noise blocks only replace ordinary surface blocks.</p>
+                <div class="block-noise-grid">
+                  <label>NOISE TYPE
+                    <select class="block-config-select" id="block-noise-type">
+                      <option value="perlin">Perlin · gradient</option>
+                      <option value="value">Value</option>
+                      <option value="simplex">Simplex</option>
+                      <option value="cellular">Cellular</option>
+                    </select>
+                  </label>
+                  <label>PRIORITY<input class="block-config-number" id="block-noise-priority" type="number" min="-1000" max="1000" step="1" value="0"></label>
+                  <label class="block-noise-slider" for="block-noise-scale"><span>REGION SCALE<output id="block-noise-scale-value">0.012</output></span><input id="block-noise-scale" type="range" min="0.003" max="0.04" step="0.001" value="0.012"></label>
+                  <label class="block-noise-slider" for="block-noise-octaves"><span>DETAIL LAYERS<output id="block-noise-octaves-value">4</output></span><input id="block-noise-octaves" type="range" min="1" max="8" step="1" value="4"></label>
+                  <label class="block-noise-slider" for="block-noise-persistence"><span>PERSISTENCE<output id="block-noise-persistence-value">0.50</output></span><input id="block-noise-persistence" type="range" min="0.2" max="0.8" step="0.01" value="0.5"></label>
+                </div>
+              </details>
               <fieldset class="coast-options" id="coast-options" hidden>
                 <legend>COAST MODIFIER TYPES</legend>
-                <label><input id="coast-water-toggle" type="checkbox"><span>Use as water block</span></label>
+                <label><input id="coast-water-toggle" type="checkbox"><span>Use as water block (oceans & rivers)</span></label>
                 <label><input id="coast-edge-toggle" type="checkbox" checked><span>Replace blocks near island edge</span></label>
                 <label><input id="coast-underwater-toggle" type="checkbox" checked><span>Replace surface below water level</span></label>
               </fieldset>
@@ -364,6 +393,11 @@
                   <h4>Custom river network</h4>
                   <p class="config-status">Uses inverted, smooth 3D cave-volume noise for water channels, then enables roads, streets, and bridge crossings across them.</p>
                   <div class="custom-field-grid">
+                    <label>GENERATE IN
+                      <select id="river-biome-select" class="block-config-select">
+                        <option value="*">Global · any biome</option>
+                      </select>
+                    </label>
                     <label>CHANNEL WIDTH<input id="river-width" class="block-config-number" type="number" min="4" max="48" step="1" value="14"></label>
                     <label>CHANNEL DEPTH<input id="river-depth" class="block-config-number" type="number" min="2" max="40" step="1" value="10"></label>
                     <label>CHANNEL SMOOTHING<input id="river-smoothing" class="block-config-number" type="number" min="0" max="1" step="0.05" value="0.6"></label>
@@ -400,6 +434,17 @@
                       <select id="custom-flora-mode" class="block-config-select">
                         <option value="spread">Spread · evenly scattered</option>
                         <option value="grouped">Grouped · noise clusters</option>
+                        <option value="ores">Ore · underground clusters</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="custom-field-grid" id="custom-flora-ore-settings" hidden>
+                    <label>BLOCK AMOUNT<input id="custom-flora-amount" class="block-config-number" type="number" min="1" max="64" step="1" value="8" title="Blocks per ore cluster"></label>
+                    <label>ORE SHAPE
+                      <select id="custom-flora-ore-shape" class="block-config-select">
+                        <option value="splotch">Splotch · short vein</option>
+                        <option value="bubbled">Bubbled · round pocket</option>
+                        <option value="randomGrouped">Random grouped · jagged cluster</option>
                       </select>
                     </label>
                   </div>
@@ -502,7 +547,7 @@
               </div>
               <div class="export-actions">
                 <button class="secondary-button" id="import-button" type="button" aria-label="Import a LibDim .mcpack or scripts/main.js">IMPORT</button>
-                <input id="import-pack-input" type="file" accept=".mcpack,.js" hidden>
+                <input id="import-pack-input" class="visually-hidden" type="file" accept=".mcpack,.js" tabindex="-1">
                 <button class="secondary-button" id="copy-button" type="button">COPY</button>
                 <button class="primary-button" id="download-button" type="button"><span aria-hidden="true">↓</span> <span id="download-label">DOWNLOAD .MCPACK</span></button>
               </div>
@@ -512,9 +557,9 @@
               <span class="file-label" id="file-label">scripts/main.js</span>
             </div>
             <pre class="code-window"><code id="code-output" role="tabpanel" aria-labelledby="tab-bedrock"></code></pre>
-            <div class="export-footnote"><span class="status-pip"></span><span id="export-note">Download .mcpack · LibDim:LibDim_world</span><span class="line-count" id="line-count">— LINES</span></div>
+            <div class="export-footnote"><span class="status-pip"></span><span id="export-note">Download .mcpack · libdim:libdim_world</span><span class="line-count" id="line-count">— LINES</span></div>
           </section>
-          <p class="compat-note">The Bedrock .mcpack bundles the supplied DayZ terrain generator into one script and imports only <code>@minecraft/server</code>. Activate it in a world; it registers a custom dimension and routes players there on initial spawn. The DayZ template has no structure assets, so its referenced buildings and crash-site structures are skipped. The Java tab remains a standalone noise utility for your Java worldgen project.</p>
+          <p class="compat-note">The Bedrock .mcpack bundles the supplied terrain generator into one script and imports only <code>@minecraft/server</code>. Activate it in a world; it registers a custom dimension and routes players there on initial spawn. The bundled template has no structure assets, so referenced buildings and crash-site structures are skipped until those assets are added to the pack.</p>
         </div>
       </section>
     </main>
