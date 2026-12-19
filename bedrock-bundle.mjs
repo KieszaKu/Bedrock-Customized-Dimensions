@@ -109,6 +109,7 @@ export function dayzConfigOverrides(config, dimensionId) {
   const waterLevel = Math.max(minimumHeight, Math.min(maximumHeight, Math.round(config.waterLevel)));
   return {
     dimensionId,
+    genRadiusChunks: Math.max(1, Math.min(5, Math.round(config.generationRadiusChunks || 5))),
     seedOverride: config.seed | 0,
     islandMode: Boolean(config.island),
     minimumHeight,
